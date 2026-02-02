@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Catan Dice Stats</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+            color: #1d1d1f;
+            text-align: center;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        h2 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1d1d1f;
+            letter-spacing: -0.5px;
+        }
+
+        .stats-text {
+            font-size: 1rem;
+            color: #86868b;
+            margin-bottom: 24px;
+            font-weight: 400;
+        }
+
+        .stats-text span {
+            color: #1d1d1f;
+            font-weight: 600;
+        }
+
+        /* Контейнер за графиката */
+        #chart-container {
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            margin-bottom: 24px;
+            height: 300px;
+            position: relative;
+        }
+
+        /* Решетка за бутоните */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        /* Стил на бутоните за числата */
+        .dice-btn {
+            background: white;
+            color: #1d1d1f;
+            border: none;
+            border-radius: 16px;
+            padding: 20px 0;
+            font-size: 1.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dice-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.05);
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+
+        .dice-btn:active::before {
+            width: 200%;
+            height: 200%;
+        }
+
+        .dice-btn:active {
+            transform: scale(0.96);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .dice-btn:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        }
+        
+        /* 7-цата с акцентен цвят (червен като iOS) */
+        .btn-7 {
+            background: linear-gradient(135deg, #ff3b30 0%, #ff2d55 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);
+        }
+
+        .btn-7:hover {
+            box-shadow: 0 6px 16px rgba(255, 59, 48, 0.4);
+        }
+
+        /* Долни контролни бутони */
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .ctrl-btn {
+            flex: 1;
+            padding: 16px 24px;
+            border-radius: 14px;
+            border: none;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .ctrl-btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-undo {
+            background: linear-gradient(135deg, #007aff 0%, #0051d5 100%);
+            color: white;
+        }
+
+        .btn-undo:hover {
+            box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
+        }
+
+        .btn-distribution {
+            background: linear-gradient(135deg, #34c759 0%, #30d158 100%);
+            color: white;
+        }
+
+        .btn-distribution:hover {
+            box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);
+        }
+
+        .btn-distribution.active {
+            background: linear-gradient(135deg, #30d158 0%, #32d74b 100%);
+            box-shadow: 0 4px 12px rgba(48, 209, 88, 0.4);
+        }
+
+        .btn-reset {
+            background: white;
+            color: #1d1d1f;
+            border: 2px solid #e5e5e7;
+        }
+
+        .btn-reset:hover {
+            background: #f5f5f7;
+        }
+
+        /* Адаптивност */
+        @media (max-width: 500px) {
+            h2 {
+                font-size: 1.6rem;
+            }
+
+            .dice-btn {
+                padding: 16px 0;
+                font-size: 1.5rem;
+            }
+
+            #chart-container {
+                height: 250px;
+                padding: 16px;
+            }
+
+            .grid {
+                gap: 8px;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Catan Dice Tracker</h2>
+        <div class="stats-text">
+            Хвърляния: <span id="total-rolls">0</span>
+        </div>
+
+        <!-- Графика -->
+        <div id="chart-container">
+            <canvas id="diceChart"></canvas>
+        </div>
+
+        <!-- Бутони за числата -->
+        <div class="grid">
+            <button class="dice-btn" onclick="addRoll(2)">2</button>
+            <button class="dice-btn" onclick="addRoll(3)">3</button>
+            <button class="dice-btn" onclick="addRoll(4)">4</button>
+            <button class="dice-btn" onclick="addRoll(5)">5</button>
+            
+            <button class="dice-btn" onclick="addRoll(6)">6</button>
+            <button class="dice-btn btn-7" onclick="addRoll(7)">7</button>
+            <button class="dice-btn" onclick="addRoll(8)">8</button>
+            <button class="dice-btn" onclick="addRoll(9)">9</button>
+            
+            <button class="dice-btn" onclick="addRoll(10)">10</button>
+            <button class="dice-btn" onclick="addRoll(11)">11</button>
+            <button class="dice-btn" onclick="addRoll(12)">12</button>
+        </div>
+
+        <!-- Контролни бутони -->
+        <div class="controls">
+            <button class="ctrl-btn btn-undo" onclick="undoLast()">↩ Undo</button>
+            <button class="ctrl-btn btn-distribution" id="distributionBtn" onclick="toggleDistribution()">📊 Крива</button>
+            <button class="ctrl-btn btn-reset" onclick="resetGame()">✖ Нова Игра</button>
+        </div>
+    </div>
+
+    <script>
+        let rollHistory = [];
+        let counts = Array(13).fill(0);
+        let chart;
+        let showDistribution = false;
+
+        window.onload = function() {
+            loadData();
+            initChart();
+            updateUI();
+        };
+
+        function addRoll(number) {
+            rollHistory.push(number);
+            counts[number]++;
+            saveData();
+            updateUI();
+        }
+
+        function undoLast() {
+            if (rollHistory.length === 0) return;
+            const last = rollHistory.pop();
+            counts[last]--;
+            saveData();
+            updateUI();
+        }
+
+        function resetGame() {
+            if(!confirm("Сигурен ли си, че искаш да изтриеш статистиката?")) return;
+            rollHistory = [];
+            counts = Array(13).fill(0);
+            saveData();
+            updateUI();
+        }
+
+        function saveData() {
+            localStorage.setItem('catan_history', JSON.stringify(rollHistory));
+            localStorage.setItem('catan_counts', JSON.stringify(counts));
+        }
+
+        function loadData() {
+            const savedHistory = localStorage.getItem('catan_history');
+            const savedCounts = localStorage.getItem('catan_counts');
+            
+            if (savedHistory && savedCounts) {
+                rollHistory = JSON.parse(savedHistory);
+                counts = JSON.parse(savedCounts);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('total-rolls').innerText = rollHistory.length;
+            
+            const chartData = counts.slice(2, 13);
+            
+            chart.data.datasets[0].data = chartData;
+            
+            // Обновяване на кривата за нормално разпределение ако е включена
+            if (showDistribution && rollHistory.length > 0) {
+                const totalRolls = rollHistory.length;
+                const expectedData = [
+                    totalRolls * (1/36),   // 2
+                    totalRolls * (2/36),   // 3
+                    totalRolls * (3/36),   // 4
+                    totalRolls * (4/36),   // 5
+                    totalRolls * (5/36),   // 6
+                    totalRolls * (6/36),   // 7
+                    totalRolls * (5/36),   // 8
+                    totalRolls * (4/36),   // 9
+                    totalRolls * (3/36),   // 10
+                    totalRolls * (2/36),   // 11
+                    totalRolls * (1/36)    // 12
+                ];
+                chart.data.datasets[1].data = expectedData;
+            } else {
+                chart.data.datasets[1].data = Array(11).fill(0);
+            }
+            
+            chart.update();
+        }
+
+        function toggleDistribution() {
+            showDistribution = !showDistribution;
+            const btn = document.getElementById('distributionBtn');
+            
+            if (showDistribution) {
+                btn.classList.add('active');
+                btn.textContent = '✓ Крива';
+            } else {
+                btn.classList.remove('active');
+                btn.textContent = '📊 Крива';
+            }
+            
+            updateUI();
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('diceChart').getContext('2d');
+            
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+                    datasets: [{
+                        label: 'Брой пъти',
+                        data: counts.slice(2, 13),
+                        backgroundColor: function(context) {
+                            const index = context.dataIndex;
+                            // 7-цата в червено, останалите в син градиент
+                            return index === 5 ? '#ff3b30' : '#007aff';
+                        },
+                        borderRadius: 8,
+                        borderSkipped: false,
+                    },
+                    {
+                        label: 'Очаквано разпределение',
+                        data: Array(11).fill(0),
+                        type: 'line',
+                        borderColor: '#ff9500',
+                        backgroundColor: 'rgba(255, 149, 0, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#ff9500',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        tension: 0.4,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            cornerRadius: 8,
+                            titleFont: {
+                                size: 14,
+                                weight: '600'
+                            },
+                            bodyFont: {
+                                size: 13
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#86868b',
+                                precision: 0,
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#1d1d1f',
+                                font: {
+                                    weight: '600',
+                                    size: 13
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 400,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
